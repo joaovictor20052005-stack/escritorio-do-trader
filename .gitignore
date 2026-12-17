@@ -1,0 +1,12 @@
+# dependências e arquivos gerados
+node_modules/
+build/
+dist/
+icone.ico
+
+# cópias de segurança locais
+backup-*.html
+backup-*.js
+
+# configurações locais do editor/assistente
+.claude/

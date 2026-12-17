@@ -1,0 +1,15 @@
+{
+  "name": "escritorio-do-trader",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Escritório 2D em pixel art com agentes que fazem paper trading de dólar, euro, bitcoin, BOVA11 e IVVB11 com preços e notícias reais.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build:exe": "node build-exe.js"
+  },
+  "devDependencies": {
+    "postject": "1.0.0-alpha.6"
+  },
+  "license": "MIT"
+}

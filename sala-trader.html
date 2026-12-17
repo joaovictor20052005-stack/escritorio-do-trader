@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Escritório do Trader</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABE0lEQVR4nO3asQ3CMBSE4ZQUlFRISExBBQ09ezACAzBQBmEEdgkSkiVkybFNnl9sv/+k6yhynxInBcNACCE/ORxPU88FIDb8fL133SAEAB7AZrvvotHhADQOcHk/vwXAGoAbDoA1AH8wAFYAYkNjbf5DyCzA0uEAtAogNRyAtQFyh0gPB2AtgNwPllLDAdAGyB1aejgAUgCpFyr9OwDWBki9ZbUHiQ0HIACQepjVOhwAqUeg9QIAAAD/AfRa/h+Qeif02uBwAAqn2gvTCgCFAMbHbpqr7IoFMQOgdWi5gdPrNlt1CAAKA4SGx0DUIMwDlI4/NHT4AWAFwPwjYA7ApdrXoFbMA7hU9ymsHfMAhBBCFuQDbSCbbxe8GS4AAAAASUVORK5CYII=">
+<style>
+  :root { --bg:#0f1220; --panel:#181c2e; --line:#2a3050; --txt:#dfe3f5; --dim:#8a90b0; --up:#3ddc84; --down:#ff5c6c; --acc:#ffcc4d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.4 "Segoe UI",system-ui,sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; }
+  .badge { padding:2px 8px; border-radius:10px; font-size:12px; background:#2a3050; color:var(--dim); text-transform:none; letter-spacing:0; }
+  .grid { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,560px); gap:14px; padding:14px; }
+  #assetCards { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:14px; align-content:start; }
+  @media (max-width:1250px){ .grid { grid-template-columns:minmax(0,1fr); } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .card h2 { font-size:13px; margin:0 0 8px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; }
+  .stat { flex:1; min-width:110px; }
+  .stat .v { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .up { color:var(--up); } .down { color:var(--down); }
+  #log, #news { height:180px; overflow:auto; font-size:12.5px; font-variant-numeric:tabular-nums; }
+  #log div, #news div { padding:3px 0; border-bottom:1px dashed #262b45; }
+  button, select, input { background:#2a3050; color:var(--txt); border:1px solid #3a4170; border-radius:6px; padding:5px 10px; cursor:pointer; font:inherit; }
+  button:hover { background:#353c66; }
+  .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  .controls label { color:var(--dim); }
+  .side { display:flex; flex-direction:column; gap:14px; }
+  .note { font-size:12px; color:var(--dim); }
+  .room-head { display:flex; align-items:center; gap:10px; margin-bottom:8px; flex-wrap:wrap; }
+  .room-head h2 { margin:0; }
+  .pnlBadge { padding:4px 12px; border-radius:14px; font-weight:600; font-size:13px; font-variant-numeric:tabular-nums; }
+  .scoreboard { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; }
+  .sc { background:var(--panel); border:2px solid var(--line); border-radius:10px; padding:10px; }
+  .sc-head { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; }
+  .sc .toggle { padding:3px 8px; font-size:12px; }
+  .sig { border:1px solid var(--line); border-left:5px solid #ffcc4d; border-radius:8px; padding:8px; margin-bottom:6px; background:rgba(255,255,255,.03); }
+  .sig.buy { border-left-color:var(--up); } .sig.sell { border-left-color:var(--down); }
+  .toggle.on  { background:#1d4a33; border-color:#3ddc84; }
+  .toggle.off { background:#4a1d26; border-color:#ff5c6c; }
+  table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  td, th { padding:4px 6px; border-bottom:1px solid #262b45; text-align:right; }
+  td:first-child, th:first-child { text-align:left; }
+  th { color:var(--dim); font-weight:500; }
+  canvas { display:block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 Escritório do Trader</h1>
+  <span class="badge" id="modeBadge">PREÇO REAL • dinheiro de mentira</span>
+  <div class="controls">
+    <label>Carteira</label>
+    <select id="mode">
+      <option value="live" selected>Ao vivo (preço real)</option>
+      <option value="sim">Simulado (acelerado)</option>
+      <option value="real">💰 Carteira real (você opera)</option>
+    </select>
+    <label>Velocidade</label>
+    <select id="speed"><option value="1">1x</option><option value="2" selected>2x</option><option value="4">4x</option></select>
+    <button id="pause">⏸ Pausar tudo</button>
+    <button id="reset">↺ Zerar carteira</button>
+  </div>
+</header>
+
+<div style="padding:14px 14px 0">
+  <div id="scoreTop"></div>
+  <div class="card" style="padding:8px;margin:10px 0">
+    <canvas id="office" width="1280" height="720" style="width:100%;border-radius:8px"></canvas>
+    <div class="controls" style="margin-top:6px">
+      <button id="scorePosBtn">⬇ Mover placar para baixo da sala</button>
+      <span class="note">💤 Quarto: o mercado daquele agente fechou • ☕ Café: agente desligado e sem nada comprado • ⏸ Desligado com compra aberta: continua só vendendo</span>
+    </div>
+  </div>
+  <div id="scoreBottom"></div>
+  <div id="realPanel" class="card" style="display:none;margin:10px 0;border-color:#ffcc4d"></div>
+</div>
+<div class="grid">
+  <div class="side" id="assetCards"></div>
+
+  <div class="side">
+    <div class="card">
+      <h2>💼 Seu dinheiro — <span id="walletName">🟢 carteira AO VIVO</span></h2>
+      <div class="note" style="margin:-4px 0 8px">O ao vivo e o simulado têm dinheiro e compras separados. Trocar de modo não mistura nada.</div>
+      <div class="row">
+        <div class="stat"><div class="note">Você depositou</div><div class="v" id="dep">—</div></div>
+        <div class="stat"><div class="note">Lucro total</div><div class="v" id="lucroTot">—</div></div>
+        <div class="stat"><div class="note">Total que você tem</div><div class="v" id="eq" style="color:var(--acc)">—</div></div>
+      </div>
+      <div class="row" style="margin-top:8px" id="holdings"></div>
+      <div class="controls" style="margin-top:10px">
+        <input id="depVal" type="number" value="1000" min="1" step="100" style="width:100px">
+        <button id="depBtn">+ Depositar</button>
+        <button id="sacBtn">− Sacar</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📈 Lucro do negócio</h2>
+      <div class="row">
+        <div class="stat"><div class="note">Lucro já no bolso</div><div class="v" id="lucroReal">—</div><div class="note">operações fechadas</div></div>
+        <div class="stat"><div class="note">Lucro em aberto</div><div class="v" id="lucroAberto">—</div><div class="note">o que ainda não vendeu</div></div>
+        <div class="stat"><div class="note">Rentabilidade</div><div class="v" id="rent">—</div><div class="note">sobre o depositado</div></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div class="stat"><div class="note">Operações</div><div id="nOps">—</div></div>
+        <div class="stat"><div class="note">Acertos</div><div id="acertos">—</div></div>
+        <div class="stat"><div class="note">Melhor / pior</div><div id="melhorPior">—</div></div>
+      </div>
+      <div style="overflow-x:auto;margin-top:10px"><table>
+        <thead><tr><th>Agente</th><th>Situação</th><th>Investido</th><th>No bolso</th><th>Em aberto</th><th>Resultado</th><th>Operações</th></tr></thead>
+        <tbody id="perAsset"></tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h2>🧠 Cabeça do investidor</h2>
+      <div class="row">
+        <div class="stat"><div class="note">Dinheiro investido</div><div class="v" id="expo">—</div><div class="note" id="expoMax"></div></div>
+        <div class="stat"><div class="note">Resultado do dia</div><div class="v" id="dia">—</div><div class="note" id="diaMax"></div></div>
+        <div class="stat"><div class="note">Guardado em reais</div><div class="v" id="caixaPct">—</div><div class="note">reserva</div></div>
+      </div>
+      <div class="note" id="regras" style="margin-top:8px;line-height:1.6"></div>
+    </div>
+
+    <div class="card">
+      <h2>🔬 Teste no histórico real</h2>
+      <div class="controls">
+        <select id="btAsset"></select>
+        <button id="btBtn">▶ Rodar teste no histórico</button>
+      </div>
+      <div class="note" style="margin-top:6px">O agente opera candle a candle no passado, com as regras de hoje e sem ver o futuro. Não mexe na sua carteira.</div>
+      <div class="row" style="margin-top:10px" id="btRes"></div>
+      <canvas id="btChart" width="740" height="140" style="width:100%;margin-top:8px;display:none"></canvas>
+      <div class="note" id="btNote" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card"><h2>Diário dos agentes</h2><div id="log"></div></div>
+    <div class="card"><h2>Notícias</h2><div id="news"></div>
+      <div class="note" style="margin-top:6px">Notícias reais do Google Notícias. Cada agente lê as da sua sala e classifica se puxam o preço pra cima ou pra baixo.</div></div>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+//  CONFIGURAÇÃO (mexa aqui)
+// =====================================================================
+const CFG = {
+  startBRL: 10000,        // carteira inicial em reais
+  maxTotal: 0.60,         // nunca investe mais de 60% do dinheiro somando todas as salas
+  dailyLossLimit: -0.02,  // perdeu 2% no dia (somando tudo): todas as salas param até o dia seguinte
+  dayCandles: 96,         // um "dia" no simulado/teste = 96 candles de 15 min
+  candleMs: 15*60*1000,   // cada candle real = 15 minutos
+  staleMs: 10*60*1000,    // sem preço novo há 10 min = mercado parado
+  liveRefreshMs: 30000,   // busca o preço real a cada 30 s
+  // Salas que andam juntas: o limite vale somando as duas
+  groups: [ { ids:['usd','eur','eurusd','ivvb'], max:0.40, name:'moeda estrangeira (Dólar + Euro + EUR/USD + IVVB11)' } ],
+  // Placar de cada sala: acima de 0,5% do dinheiro depositado = "ganhando muito" / "perdendo muito"
+  bigResult: 0.005,
+};
+
+// Regras de cada sala. O Bitcoin mexe ~6x mais que o dólar, então os limites dele são mais largos.
+const ASSET_CFG = {
+  usd: {
+    maxShare: 0.30,        // no máximo 30% do dinheiro nesta sala
+    riskPerTrade: 0.01,    // no pior caso, perde no máx. 1% do patrimônio numa operação
+    entrySteps: 2,         // compra em 2 partes (a 2ª só se estiver ganhando)
+    addOnGain: 0.002,      // reforça só com +0,2%
+    partialTake: 0.004,    // +0,4%: vende metade
+    fullTake: 0.02,        // +2%: vende tudo
+    trailing: 0.006,       // depois de garantir metade, sai se devolver 0,6% do topo
+    smallStop: -0.012,     // -1,2%: perda pequena, corta cedo
+    bigLoss: -0.018,       // -1,8% de uma vez: espera repique, sem pânico
+    patienceCandles: 40, patienceExit: -0.012,
+    hardStop: -0.025,      // stop de segurança
+    maxConsecLosses: 2, cooldownCandles: 40,
+    smaShort: 10, smaLong: 40, rsiLen: 14, rsiBuyMax: 68,
+    newsWeight: 0.6, dailyWeight: 0.3,
+    cost: 0.0005,          // custo por ordem (0,05%)
+    vol: 0.004,            // agitação no modo simulado
+    trendAdj: 8,           // quanto uma tendência pequena já conta como "forte" (ativos calmos = número maior)
+  },
+  eur: {                   // o euro mexe parecido com o dólar contra o real
+    maxShare: 0.25, riskPerTrade: 0.01, entrySteps: 2, addOnGain: 0.002,
+    partialTake: 0.004, fullTake: 0.02, trailing: 0.006,
+    smallStop: -0.012, bigLoss: -0.018, patienceCandles: 40, patienceExit: -0.012, hardStop: -0.025,
+    maxConsecLosses: 2, cooldownCandles: 40,
+    smaShort: 10, smaLong: 40, rsiLen: 14, rsiBuyMax: 68,
+    newsWeight: 0.6, dailyWeight: 0.3,
+    cost: 0.0005, vol: 0.004, trendAdj: 8,
+  },
+  eurusd: {                // EUR/USD anda devagar (~0,2–0,3% por dia): metas e stops mais curtos
+    maxShare: 0.20, riskPerTrade: 0.01, entrySteps: 2, addOnGain: 0.0015,
+    partialTake: 0.003, fullTake: 0.012, trailing: 0.004,
+    smallStop: -0.008, bigLoss: -0.012, patienceCandles: 40, patienceExit: -0.008, hardStop: -0.015,
+    maxConsecLosses: 2, cooldownCandles: 40,
+    smaShort: 10, smaLong: 40, rsiLen: 14, rsiBuyMax: 68,
+    newsWeight: 0.6, dailyWeight: 0.3,
+    cost: 0.0002, vol: 0.0025, trendAdj: 12,
+  },
+  btc: {
+    maxShare: 0.15,
+    riskPerTrade: 0.01,
+    entrySteps: 2,
+    addOnGain: 0.008,
+    partialTake: 0.015,
+    fullTake: 0.04,
+    trailing: 0.012,
+    smallStop: -0.03,
+    bigLoss: -0.045,
+    patienceCandles: 40, patienceExit: -0.03,
+    hardStop: -0.06,
+    maxConsecLosses: 2, cooldownCandles: 40,
+    smaShort: 10, smaLong: 40, rsiLen: 14, rsiBuyMax: 70,
+    newsWeight: 0.6, dailyWeight: 0.3,
+    cost: 0.001,           // taxa típica de corretora de cripto (0,1%)
+    vol: 0.012, trendAdj: 2,
+  },
+  bova: {
+    maxShare: 0.20, riskPerTrade: 0.01, entrySteps: 2, addOnGain: 0.004,
+    partialTake: 0.008, fullTake: 0.03, trailing: 0.01,
+    smallStop: -0.02, bigLoss: -0.03, patienceCandles: 40, patienceExit: -0.02, hardStop: -0.04,
+    maxConsecLosses: 2, cooldownCandles: 40,
+    smaShort: 10, smaLong: 40, rsiLen: 14, rsiBuyMax: 70,
+    newsWeight: 0.6, dailyWeight: 0.3,
+    cost: 0.0005,          // emolumentos da B3 + corretagem (~0,05%)
+    vol: 0.006, trendAdj: 4,
+  },
+  ivvb: {
+    maxShare: 0.20, riskPerTrade: 0.01, entrySteps: 2, addOnGain: 0.004,
+    partialTake: 0.008, fullTake: 0.03, trailing: 0.01,
+    smallStop: -0.02, bigLoss: -0.03, patienceCandles: 40, patienceExit: -0.02, hardStop: -0.04,
+    maxConsecLosses: 2, cooldownCandles: 40,
+    smaShort: 10, smaLong: 40, rsiLen: 14, rsiBuyMax: 70,
+    newsWeight: 0.6, dailyWeight: 0.3,
+    cost: 0.0005,
+    vol: 0.006, trendAdj: 4,
+  },
+};
+
+const DEFS = [
+  { id:'usd', name:'Dólar', sym:'USD/BRL', icon:'💵', dec:4, base:5.77,
+    anchor:/dólar|dolar|câmbio|real\b/, invertWord:/^real/,
+    macro:[
+      [/fiscal|gastos|dívida pública|arcabouço|risco fiscal/, +0.3], [/aversão a risco|guerra|tensão|tarifa/, +0.3],
+      [/fed .*(eleva|alta|sobe|duro)|juros .*eua.*(alta|sobe)|treasur/, +0.3],
+      [/copom .*(eleva|alta|sobe)|selic .*(alta|sobe|eleva)/, -0.3], [/fluxo estrangeiro|entrada de capital/, -0.3],
+      [/fed .*(corta|corte|reduz)|corte de juros nos eua/, -0.3], [/swap cambial|leilão/, -0.2], [/commodit.*alta|minério .*sobe/, -0.2]],
+    fake:[['Fed sinaliza juros altos por mais tempo',+0.8],['Tensão fiscal preocupa o mercado',+0.7],['Copom eleva a Selic',-0.7],['Fluxo estrangeiro forte entra na B3',-0.6],['Mercado de lado à espera da ata',0]],
+    theme:{ wall:'#2b2f4a', wallLine:'#272b44', rug:'#3b2850', rug2:'#4a3264', shirt:'#3f7cd6', tie:'#c33' } },
+  { id:'eur', name:'Euro', sym:'EUR/BRL', icon:'💶', dec:4, base:6.15,
+    anchor:/euro\b|eur\/brl/, invertWord:null,
+    macro:[
+      [/bce .*(eleva|alta|sobe|duro)|juros .*(europa|zona do euro).*(alta|sobe)/, +0.3], [/fiscal|gastos|risco fiscal|dívida pública/, +0.3],
+      [/aversão a risco|guerra|tensão/, +0.2],
+      [/bce .*(corta|corte|reduz)|corte de juros .*europa/, -0.3], [/copom .*(eleva|alta|sobe)|selic .*(alta|sobe|eleva)/, -0.3],
+      [/recessão .*(europa|zona do euro|alemanha)|economia alemã .*(encolhe|recua)/, -0.3]],
+    fake:[['BCE sinaliza juros altos por mais tempo',+0.7],['Risco fiscal enfraquece o real',+0.6],['Zona do euro flerta com recessão',-0.7],['Copom eleva a Selic',-0.6],['Euro estável frente ao real',0]],
+    theme:{ wall:'#252a4d', wallLine:'#202544', rug:'#2b2f63', rug2:'#363b7a', shirt:'#6a4fc4', tie:'#f2c230' } },
+  { id:'btc', name:'Bitcoin', sym:'BTC/BRL', icon:'🔶', dec:0, base:250000,
+    anchor:/bitcoin|btc|cripto/, invertWord:null,
+    macro:[
+      [/etf.*(entrada|aprova|fluxo positivo)|halving|adoção|baleias acumulam|compra de bitcoin|reserva estratégica/, +0.3],
+      [/fed .*(corta|corte|reduz)|corte de juros/, +0.2],
+      [/hack|ataque|proíb|proib|falência|liquidaç|processa|fraude|saída de etf/, -0.3],
+      [/fed .*(eleva|alta|sobe|duro)|aversão a risco/, -0.2]],
+    fake:[['Baleias acumulam bitcoin',+0.7],['ETF de bitcoin tem entrada forte',+0.6],['Corretora cripto sofre ataque hacker',-0.8],['Liquidações em massa derrubam cripto',-0.7],['Bitcoin anda de lado',0]],
+    theme:{ wall:'#3a2e26', wallLine:'#33281f', rug:'#4d3418', rug2:'#63431c', shirt:'#e08a1e', tie:'#222' } },
+  { id:'bova', name:'BOVA11', sym:'BOVA11', sub:'Ibovespa', icon:'📊', dec:2, base:160, lot:1, unitName:'cota',
+    anchor:/ibovespa|bova11|ibov|bolsa brasileira|b3/, invertWord:null,
+    macro:[
+      [/copom .*(corta|corte|reduz)|selic .*(cai|corte|reduz)|juros .*(caem|recuam)/, +0.3], [/fluxo estrangeiro|entrada de capital|estrangeiros compram/, +0.3],
+      [/minério .*(sobe|alta)|petróleo .*(sobe|alta)|commodit.*alta/, +0.2],
+      [/fiscal|gastos|dívida pública|risco fiscal/, -0.3], [/copom .*(eleva|alta|sobe)|selic .*(alta|sobe|eleva)/, -0.3],
+      [/aversão a risco|guerra|tensão|tarifa/, -0.2]],
+    fake:[['Ibovespa sobe com fluxo estrangeiro',+0.7],['Copom sinaliza corte de juros',+0.6],['Risco fiscal derruba a bolsa',-0.7],['Ibovespa cai com petróleo em baixa',-0.6],['Bolsa anda de lado',0]],
+    theme:{ wall:'#203a2c', wallLine:'#1b3226', rug:'#2b4a1e', rug2:'#3a6128', shirt:'#2e9e5b', tie:'#f2c230' } },
+  { id:'ivvb', name:'IVVB11', sym:'IVVB11', sub:'S&P 500 em reais', icon:'🗽', dec:2, base:450, lot:1, unitName:'cota',
+    anchor:/s&p|wall street|nasdaq|dow jones|bolsas americanas|bolsas de nova york|ivvb11/, invertWord:null,
+    macro:[
+      [/fed .*(corta|corte|reduz)|corte de juros/, +0.3], [/inflação .*(eua|americana).*(desacelera|cai|abaixo)/, +0.3],
+      [/(nvidia|apple|microsoft|big techs?).*(sobe|dispara|recorde|supera)/, +0.2], [/dólar .*(sobe|avança|dispara)/, +0.2],
+      [/fed .*(eleva|alta|sobe|duro)|juros .*eua.*(alta|sobe)/, -0.3], [/recessão|tarifa|aversão a risco|guerra/, -0.3],
+      [/dólar .*(cai|recua)/, -0.2]],
+    fake:[['S&P 500 renova máxima com big techs',+0.7],['Fed sinaliza corte de juros',+0.6],['Temor de recessão derruba Wall Street',-0.7],['Novas tarifas pesam nas bolsas americanas',-0.6],['Wall Street sem direção',0]],
+    theme:{ wall:'#262a44', wallLine:'#21253c', rug:'#4a1f26', rug2:'#5e2830', shirt:'#c0392b', tie:'#f5f5f5' } },
+  // EUR/USD: a carteira é em reais, então a posição é um "contrato em reais" que ganha ou perde
+  // a mesma porcentagem que o EUR/USD (sem alavancagem). Sobe = euro mais forte que o dólar.
+  { id:'eurusd', name:'EUR/USD', sym:'EUR/USD', sub:'euro contra o dólar', icon:'💱', dec:5, base:1.17,
+    anchor:/euro\b|eur\/usd/, invertWord:null,
+    macro:[
+      [/bce .*(eleva|alta|sobe|duro)|juros .*(europa|zona do euro).*(alta|sobe)/, +0.3], [/fed .*(corta|corte|reduz)|corte de juros nos eua/, +0.3],
+      [/dólar .*(cai|recua|perde força|enfraquece)|dólar global .*(cai|recua)/, +0.2],
+      [/bce .*(corta|corte|reduz)|corte de juros .*europa/, -0.3], [/fed .*(eleva|alta|sobe|duro)|juros .*(eua|americanos).*(alta|sobe)/, -0.3],
+      [/dólar .*(sobe|avança|ganha força|fortalece)/, -0.2], [/recessão .*(europa|zona do euro|alemanha)|economia alemã .*(encolhe|recua)/, -0.3]],
+    fake:[['BCE sinaliza juros altos por mais tempo',+0.7],['Fed indica corte de juros',+0.6],['Dólar ganha força no mundo',-0.6],['Zona do euro flerta com recessão',-0.7],['EUR/USD estável à espera do Fed',0]],
+    theme:{ wall:'#2b2f4a', wallLine:'#272b44', rug:'#3b2850', rug2:'#4a3264', shirt:'#1aa39a', tie:'#f2c14e' } },
+];
+
+// =====================================================================
+//  ESTADO
+// =====================================================================
+const $ = id => document.getElementById(id);
+const fmtR = v => 'R$ ' + v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct = r => (r>0?'+':'') + (r*100).toFixed(2).replace('.',',') + '%';
+const now = () => new Date().toLocaleTimeString('pt-BR');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function uiLog(msg, cls='', a=null){
+  const d=document.createElement('div');
+  d.innerHTML=`<span class="note">${now()}</span> ${a?a.icon+' ':''}<span class="${cls}">${msg}</span>`;
+  $('log').prepend(d);
+  while ($('log').children.length > 200) $('log').lastChild.remove();
+}
+
+const W = { brl:CFG.startBRL, deposited:CFG.startBRL, realized:0, dayStartEq:CFG.startBRL, haltedDay:false, dayKey:'',
+            simCandles:0, mode:'live', paused:false, speed:2, assets:[], log:uiLog, lastHeadline:'', books:{}, signals:[], realUndo:[], ignored:{},
+            scorePos: localStorage.getItem('scorePos') || 'top' };
+
+const freshPos = () => ({ qty:0, costBRL:0, steps:0, peak:0, partialDone:false, patience:null, tradePnl:0,
+  consecLoss:0, cooldownUntil:0, trades:[], closed:[], realized:0 });
+// Duas carteiras separadas: uma para o modo AO VIVO e outra para o SIMULADO.
+// Ao trocar de modo, guardamos a carteira e as compras do modo atual e carregamos as do outro.
+const WALLET_KEYS=['brl','deposited','realized','dayStartEq','haltedDay','dayKey'];
+const POS_KEYS=Object.keys(freshPos());
+function saveBook(mode){
+  const b={pos:{}}; WALLET_KEYS.forEach(k=>b[k]=W[k]);
+  W.assets.forEach(a=>{ b.pos[a.id]={}; POS_KEYS.forEach(k=>b.pos[a.id][k]=a[k]); });
+  W.books[mode]=b;
+}
+function loadBook(mode){
+  const b=W.books[mode];
+  if (b){ WALLET_KEYS.forEach(k=>W[k]=b[k]); W.assets.forEach(a=>Object.assign(a, b.pos[a.id]||freshPos())); }
+  else {
+    const ini = mode==='real' ? 0 : CFG.startBRL;
+    Object.assign(W,{brl:ini, deposited:ini, realized:0, dayStartEq:ini, haltedDay:false,
+      dayKey: mode!=='sim'?new Date().toDateString():'s'+Math.floor(W.simCandles/CFG.dayCandles)});
+    W.assets.forEach(a=>Object.assign(a,freshPos()));
+  }
+  W.assets.forEach(a=>{ if (a.agent){ const ag=a.agent; ag.queue=[]; ag.task=null; ag.timer=0; ag.decision=null; ag.decisionDone=false; } });
+  $('walletName').textContent = {live:'🟢 carteira AO VIVO (dinheiro de mentira)', sim:'🧪 carteira SIMULADA (dinheiro de mentira)', real:'💰 carteira REAL (você opera na corretora)'}[mode];
+  $('depBtn').textContent = mode==='real' ? '+ Registrar depósito' : '+ Depositar';
+  $('sacBtn').textContent = mode==='real' ? '− Registrar saque' : '− Sacar';
+  $('modeBadge').textContent = {live:'PREÇO REAL • dinheiro de mentira', sim:'SIMULADO • dinheiro de mentira', real:'💰 DINHEIRO REAL • você opera, o agente só avisa'}[mode];
+  if (typeof renderReal==='function' && $('sigList')) renderReal();
+}
+// ---- Salvamento no navegador: as duas carteiras, as compras, quem está ligado e o diário ----
+const SAVE_KEY='escritorio-trader-v1';
+function saveAll(){
+  if (!W.ready) return;
+  saveBook(W.mode);
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v:1, savedAt:Date.now(), books:W.books,
+    enabled:Object.fromEntries(W.assets.map(a=>[a.id,a.enabled])), log:$('log').innerHTML, signals:W.signals })); } catch(e){}
+}
+function loadAll(){
+  let s=null; try { s=JSON.parse(localStorage.getItem(SAVE_KEY)); } catch(e){}
+  if (!s || !s.books) return false;
+  for (const b of Object.values(s.books)) for (const p of Object.values(b.pos||{})) p.trades=[];   // marcas do gráfico não valem depois de recarregar
+  W.books=s.books; W.signals=Array.isArray(s.signals)?s.signals:[];
+  if (s.log) $('log').innerHTML=s.log;
+  W.assets.forEach(a=>{ if (s.enabled && s.enabled[a.id]===false){ a.enabled=false;
+    const b=$('tg-'+a.id); b.className='toggle off'; b.textContent='⏸ Desligado'; } });
+  return new Date(s.savedAt).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+setInterval(saveAll, 5000);
+addEventListener('pagehide', saveAll);
+addEventListener('beforeunload', saveAll);
+function makeAsset(def){
+  return { ...def, cfg:{...ASSET_CFG[def.id]}, enabled:true, prices:[], hist:[], daily:[], dailyTrend:0, candle:0,
+    lastCandleT:0, priceTime:0, realChart:false, sentiment:0, newsQueue:[], newsSeen:new Set(), newsReal:false, lastNews:null,
+    ...freshPos() };
+}
+
+// =====================================================================
+//  CONTAS
+// =====================================================================
+const last = a => a.prices[a.prices.length-1];
+const posValue = a => a.qty * last(a);
+const invested = w => w.assets.reduce((s,a)=>s+posValue(a),0);
+const equity = w => w.brl + invested(w);
+const posRet = a => a.qty>0 ? last(a)/(a.costBRL/a.qty) - 1 : 0;
+const fmtP = (a,v) => a.id==='eurusd' ? 'US$ ' + v.toLocaleString('pt-BR',{minimumFractionDigits:5,maximumFractionDigits:5}) + ' por €'
+  : 'R$ ' + v.toLocaleString('pt-BR',{minimumFractionDigits:a.dec,maximumFractionDigits:a.dec});
+const fmtQ = (a,q) => a.id==='usd' ? 'US$ ' + q.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
+  : a.id==='eur' ? '€ ' + q.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
+  : a.id==='eurusd' ? 'posição de ' + fmtR(q*last(a)) + ' no EUR/USD'
+  : a.id==='btc' ? q.toLocaleString('pt-BR',{minimumFractionDigits:5,maximumFractionDigits:5}) + ' BTC'
+  : Math.round(q) + ' ' + a.unitName + (Math.round(q)===1?'':'s');
+// Resultado de uma sala: lucro no bolso + lucro em aberto, e como está indo.
+function roomResult(a){
+  const open=posValue(a)-a.costBRL, tot=a.realized+open, big=W.deposited*CFG.bigResult;
+  const lv = tot>=big ? ['🤑','Ganhando muito','#3ddc84','#173d2a']
+           : tot>0.5  ? ['😀','Ganhando','#3ddc84','#173d2a']
+           : tot<=-big? ['😰','Perdendo muito','#ff5c6c','#4a1d26']
+           : tot<-0.5 ? ['😟','Perdendo','#ff5c6c','#4a1d26']
+           :            ['😐','Zerado','#c9d1ff','#2a3050'];
+  return { tot, open, real:a.realized, pctDep: W.deposited ? tot/W.deposited : 0, emoji:lv[0], label:lv[1], color:lv[2], bg:lv[3] };
+}
+// Hora em que o preço mudou de verdade: a da fonte, ou a hora em que NÓS vimos ele mudar (a fonte do euro às vezes manda hora velha).
+const priceSeen = a => Math.max(a.priceTime||0, a.lastChangeAt||0);
+// B3 (BOVA11, IVVB11) chega com ~15 min de atraso no Yahoo grátis: damos essa folga antes de achar que o mercado fechou.
+const feedDelay = a => (a.id==='bova'||a.id==='ivvb') ? 20*60*1000 : 0;
+const marketStopped = (w,a) => (w.mode==='live'||w.mode==='real') && !!a.priceTime && Date.now()-priceSeen(a) > CFG.staleMs + feedDelay(a);
+function modeOf(w,a){
+  if (w.haltedDay) return 'parado';
+  if (a.patience!=null) return 'paciencia';
+  if (a.candle < a.cooldownUntil) return 'esfriando';
+  return 'normal';
+}
+function newDayIfNeeded(w, key){
+  if (key === w.dayKey) return;
+  if (w.dayKey && w.haltedDay) w.log('Novo dia de pregão. Voltando a operar com calma.');
+  w.dayKey = key; w.dayStartEq = equity(w); w.haltedDay = false;
+}
+
+// =====================================================================
+//  ANÁLISE
+// =====================================================================
+const sma = (arr,n) => arr.length<n ? null : arr.slice(-n).reduce((x,y)=>x+y,0)/n;
+const smaSeries = (arr,n) => arr.map((_,i)=> i<n-1 ? null : arr.slice(i-n+1,i+1).reduce((x,y)=>x+y,0)/n);
+function rsi(arr,n=14){
+  if (arr.length<n+1) return 50;
+  let g=0,l=0; for(let i=arr.length-n;i<arr.length;i++){ const d=arr[i]-arr[i-1]; d>0?g+=d:l-=d; }
+  return l===0 ? 100 : 100-100/(1+g/l);
+}
+function analyze(a){
+  const c=a.cfg, p=a.prices;
+  const sS=sma(p,c.smaShort), sL=sma(p,c.smaLong);
+  const prev=p.slice(0,-1), pS=sma(prev,c.smaShort), pL=sma(prev,c.smaLong);
+  const r=rsi(p,c.rsiLen);
+  const trend=(sS-sL)/sL*100;
+  const score=Math.tanh(trend*c.trendAdj) + a.sentiment*c.newsWeight + Math.tanh(a.dailyTrend*20)*c.dailyWeight;
+  return { r, score, crossUp: pS<=pL && sS>sL, crossDown: pS>=pL && sS<sL };
+}
+
+// =====================================================================
+//  CABEÇA DO INVESTIDOR EXPERIENTE
+//  • Pouco dinheiro por vez, limite por sala e limite total.
+//  • Lucro bom → garante metade; o resto sai se devolver parte do lucro ou bater o alvo.
+//  • Perda pequena → corta cedo. Caiu muito de uma vez → espera repique (com limite).
+//  • Stop de segurança sempre ligado.  Perdeu seguidas → esfria.  Perdeu 2% no dia → para.
+//  • Sala PAUSADA → não compra nada, mas continua cuidando do que já tem (vende no lucro / stop).
+// =====================================================================
+function decide(w,a,an){
+  const c=a.cfg, m=modeOf(w,a);
+  if (a.qty>0){
+    const ret=posRet(a);
+    a.peak=Math.max(a.peak,ret);
+    if (ret>=c.fullTake) return {act:'sell', frac:1, why:`lucro bom (${pct(ret)}), vendendo tudo`};
+    if (!a.partialDone && ret>=c.partialTake) return {act:'sell', frac:0.5, why:`garantindo metade do lucro (${pct(ret)})`};
+    if (a.partialDone && a.peak-ret>=c.trailing) return {act:'sell', frac:1, why:`devolveu ${(100*(a.peak-ret)).toFixed(2)}% do topo, saindo`};
+    if (a.patience!=null){
+      if (ret>=c.patienceExit) return {act:'sell', frac:1, why:`repicou para ${pct(ret)}, saindo com perda menor`};
+      if (a.candle>=a.patience) return {act:'sell', frac:1, why:`esperei e não voltou (${pct(ret)}), aceito a perda`};
+      return {act:'hold', why:`paciência (${pct(ret)}), esperando repique`};
+    }
+    if (ret<=c.bigLoss){
+      a.patience=a.candle+c.patienceCandles;
+      w.log(`Caiu muito de uma vez (${pct(ret)}). Sem pânico: espero até ${c.patienceCandles} candles por um repique.`, 'down', a);
+      return {act:'hold', why:`caiu muito (${pct(ret)}), sem pânico`};
+    }
+    if (ret<=c.smallStop) return {act:'sell', frac:1, why:`perda pequena (${pct(ret)}), cortando cedo`};
+    if (an.crossDown && an.score<-0.2) return {act:'sell', frac:1, why:'tendência virou pra baixo'};
+    if (!a.enabled) return {act:'hold', why:`pausado: só cuido do que tenho (${pct(ret)})`};
+    if (a.steps<c.entrySteps && ret>=c.addOnGain && an.score>0.3 && m==='normal' && !marketStopped(w,a))
+      return {act:'buy', why:`está dando certo (${pct(ret)}), reforço um pouco`};
+    return {act:'hold', why:`segurando (${pct(ret)})`};
+  }
+  if (!a.enabled) return {act:'hold', why:'sala pausada, não compro nada'};
+  if (m==='parado') return {act:'hold', why:'limite de perda do dia, parei'};
+  if (m==='esfriando') return {act:'hold', why:'perdi seguidas, esfriando a cabeça'};
+  const ok=(an.crossUp || an.score>0.9) && an.score>0.35 && an.r<c.rsiBuyMax && a.sentiment>-0.3;
+  if (ok && marketStopped(w,a)) return {act:'hold', why:'sinal bom, mas mercado parado'};
+  if (ok) return {act:'buy', why:`sinais confirmados (score ${an.score.toFixed(2)})`};
+  if (an.score>0.2 && a.sentiment<-0.3) return {act:'hold', why:'gráfico sobe, notícias contra: fico fora'};
+  return {act:'hold', why: an.score<0 ? 'preço fraco, fico em reais' : 'sem sinal claro, paciência'};
+}
+// Quanto compra: limitado pelo risco, pelo limite da sala, pelo limite total e pelo caixa.
+function tranche(w,a){
+  const c=a.cfg, eq=equity(w);
+  const byRisk=eq*c.riskPerTrade/Math.abs(c.hardStop);
+  const per=Math.min(byRisk, eq*c.maxShare)/c.entrySteps;
+  const roomAsset=eq*c.maxShare - posValue(a);
+  const roomTotal=eq*CFG.maxTotal - invested(w);
+  let roomGroup=Infinity;
+  for (const gr of CFG.groups) if (gr.ids.includes(a.id))
+    roomGroup=Math.min(roomGroup, eq*gr.max - w.assets.filter(x=>gr.ids.includes(x.id)).reduce((s,x)=>s+posValue(x),0));
+  return Math.max(0, Math.min(per, roomAsset, roomTotal, roomGroup, w.brl));
+}
+function execute(w,a,d){
+  if (w.mode==='real') return signalTrade(w,a,d);     // dinheiro real: só avisa, nunca opera
+  const c=a.cfg, price=last(a);
+  if (d.act==='buy'){
+    if (!a.enabled || modeOf(w,a)!=='normal') return;
+    let brl=tranche(w,a);
+    if (brl<10){ a.agent?.say('Sem espaço: limite de dinheiro atingido'); return; }
+    let qty=brl/(price*(1+c.cost));
+    if (a.lot){
+      qty=Math.floor(qty/a.lot)*a.lot;
+      if (qty<a.lot){ a.agent?.say('O limite não dá nem 1 cota'); return; }
+      brl=qty*price*(1+c.cost);
+    }
+    if (a.qty===0){ a.peak=0; a.partialDone=false; a.steps=0; a.tradePnl=0; a.patience=null; }
+    w.brl-=brl; a.qty+=qty; a.costBRL+=brl; a.steps++;
+    a.trades.push({i:a.candle, type:'buy', price});
+    w.log(`COMPROU ${fmtQ(a,qty)} (${fmtR(brl)}, ${(brl/equity(w)*100).toFixed(0)}% do patrimônio) a ${fmtP(a,price)} — ${d.why}`, 'up', a);
+  } else if (d.act==='sell'){
+    if (a.qty<=0) return;
+    const frac=d.frac ?? 1;
+    let qty=frac>=1 ? a.qty : a.qty*frac;
+    if (a.lot){ qty=Math.floor(qty/a.lot)*a.lot; if (qty<a.lot) qty=a.qty; }    // 1 cota só: vende inteira
+    const full=qty>=a.qty-1e-12, cost=full ? a.costBRL : a.costBRL*qty/a.qty;
+    const brl=qty*price*(1-c.cost), lucro=brl-cost;
+    w.brl+=brl; a.qty-=qty; a.costBRL-=cost; a.realized+=lucro; w.realized+=lucro; a.tradePnl+=lucro;
+    a.trades.push({i:a.candle, type:'sell', price});
+    w.log(`VENDEU ${!full?'metade, ':''}${fmtQ(a,qty)} a ${fmtP(a,price)} (${lucro>=0?'+':''}${fmtR(lucro)}) — ${d.why}`, lucro>=0?'up':'down', a);
+    if (!full) a.partialDone=true;
+    if (full || a.costBRL<0.01){
+      a.qty=0; a.costBRL=0; a.patience=null;
+      a.closed.push(a.tradePnl);
+      if (a.tradePnl<0){
+        a.consecLoss++;
+        if (a.consecLoss>=c.maxConsecLosses){
+          a.cooldownUntil=a.candle+c.cooldownCandles; a.consecLoss=0;
+          w.log(`${c.maxConsecLosses} perdas seguidas. Vou dar uma pausa antes de operar de novo.`, 'down', a);
+        }
+      } else a.consecLoss=0;
+      if (!w.haltedDay && w.dayStartEq>0 && equity(w) <= w.dayStartEq*(1+CFG.dailyLossLimit)){
+        w.haltedDay=true;
+        w.log('Bati o limite de perda do dia. Todas as salas pararam de comprar para proteger o dinheiro.', 'down');
+      }
+    }
+  }
+}
+// Stop de segurança "deixado na corretora": roda a cada preço novo, mesmo com o agente longe da mesa.
+function riskGuard(w,a){
+  if (a.qty>0 && posRet(a) <= a.cfg.hardStop){
+    execute(w,a,{act:'sell', frac:1, why:`stop de segurança (${pct(posRet(a))})`});
+    a.agent?.say(w.mode==='real' ? '🛑 Avisei: chegou no stop!' : '🛑 Stop de segurança disparou!');
+  }
+}
+
+// =====================================================================
+//  PREÇOS
+// =====================================================================
+async function seed(a){
+  try {
+    const [hi, da] = await Promise.all([
+      fetch(`/api/${a.id}/history`).then(r=>r.json()),
+      fetch(`/api/${a.id}/daily`).then(r=>r.json()).catch(()=>[]) ]);
+    if (!Array.isArray(hi) || hi.length<100) throw 0;
+    a.hist=hi; a.daily=Array.isArray(da)?da:[];
+    a.prices=hi.slice(-300).map(x=>x.c); a.lastCandleT=hi[hi.length-1].t;
+    a.base=last(a); a.candle=a.prices.length-1; a.realChart=true;
+    if (a.daily.length>60){ const dc=a.daily.map(x=>x.c), s20=sma(dc,20), s60=sma(dc,60); a.dailyTrend=(s20-s60)/s60; }
+    W.log(`Histórico real carregado: ${hi.length} candles de 15 min e ${a.daily.length} dias. Tendência de meses: ${a.dailyTrend>0?'subindo':'caindo'} (${pct(a.dailyTrend)}).`, 'up', a);
+  } catch(e){
+    W.log('Sem histórico real (abra pelo server.js). Usando gráfico simulado.', 'down', a);
+    let x=a.base; for (let i=0;i<120;i++){ x*=1+(Math.random()-0.5)*a.cfg.vol; a.prices.push(x); }
+    a.candle=a.prices.length-1;
+  }
+}
+async function reloadReal(a){
+  try {
+    const hi=await fetch(`/api/${a.id}/history`).then(r=>r.json());
+    if (Array.isArray(hi) && hi.length>100){
+      a.hist=hi; a.prices=hi.slice(-300).map(x=>x.c); a.lastCandleT=hi[hi.length-1].t; a.trades=[];
+    }
+  } catch(e){}
+}
+function pushPrice(a,p){ a.prices.push(p); a.candle++; if (a.prices.length>300) a.prices.shift(); riskGuard(W,a); }
+function simTick(a){
+  const c=a.cfg, p=last(a);
+  const drift=a.sentiment*c.vol*0.25, noise=(Math.random()-0.5)*c.vol, revert=(a.base-p)/a.base*0.02;
+  pushPrice(a, p*(1+drift+noise+revert));
+  a.sentiment*=0.97;
+}
+async function liveTick(a){
+  if (!isLive() || a.liveBusy) return;
+  a.liveBusy=true;
+  try {
+    const j=await fetch(`/api/${a.id}/price`).then(r=>r.json());
+    if (j.bid){
+      if (a.lastBid!==undefined && j.bid!==a.lastBid) a.lastChangeAt=Date.now();
+      a.lastBid=j.bid; a.priceTime=j.time;
+      if (marketStopped(W,a)) { /* mercado parado: não cria candle novo */ }
+      else if (Date.now()-a.lastCandleT>=CFG.candleMs){ pushPrice(a,j.bid); a.lastCandleT=Date.now(); }
+      else { a.prices[a.prices.length-1]=j.bid; riskGuard(W,a); }
+    }
+  } catch(e){}
+  a.liveBusy=false;
+}
+
+// =====================================================================
+//  NOTÍCIAS
+// =====================================================================
+const UP = /(sobe|subir|avança|dispara|salta|alta|valoriza|renova máxima|máxima|acima de|fecha em alta|ganha força|escala|recupera|dispara)/;
+const DOWN = /(cai|recua|queda|baixa|desvaloriza|perde|mínima|cede|abaixo de|fecha em baixa|despenca|devolve|alívio|derrete|tomba)/;
+function scoreHeadline(a,title){
+  const t=title.toLowerCase(); let s=0;
+  const m=t.match(a.anchor);
+  if (m){
+    const after=t.slice(m.index, m.index+70).split(/ e | mas |;|, | enquanto /)[0];
+    const u=after.search(UP), d=after.search(DOWN);
+    if (u>=0 && (d<0 || u<d)) s+=0.7; else if (d>=0) s-=0.7;
+    if (a.invertWord && a.invertWord.test(m[0])) s=-s;        // "real sobe" = dólar cai
+  }
+  for (const [re,wt] of a.macro) if (re.test(t)) s+=wt;
+  return Math.max(-1,Math.min(1,s));
+}
+async function loadNews(a){
+  try {
+    const items=await fetch(`/api/${a.id}/news`).then(r=>{ if(!r.ok) throw 0; return r.json(); });
+    if (!items.length) throw 0;
+    items.slice().reverse().forEach(n=>{ if(!a.newsSeen.has(n.title)){ a.newsSeen.add(n.title); a.newsQueue.push(n); } });
+    if (!a.newsReal) W.log(`Conectado às notícias reais (${items.length} manchetes de hoje).`, 'up', a);
+    a.newsReal=true;
+  } catch(e){}
+  setTimeout(()=>loadNews(a), 3*60*1000);
+}
+function showNews(a,title,s,source,link){
+  a.sentiment=Math.max(-1,Math.min(1,a.sentiment+s*0.6));
+  a.lastNews={title,s};
+  W.lastHeadline=a.icon+' '+title;
+  const tag=s>0.2?'<span class="up">↑</span>':s<-0.2?'<span class="down">↓</span>':'<span class="note">neutra</span>';
+  const t=link?`<a href="${esc(link)}" target="_blank" style="color:inherit">${esc(title)}</a>`:esc(title);
+  const d=document.createElement('div');
+  d.innerHTML=`<span class="note">${now()}</span> ${a.icon} ${t} ${source?`<span class="note">(${esc(source)})</span>`:''} — ${a.name} ${tag}`;
+  $('news').prepend(d);
+  while ($('news').children.length>120) $('news').lastChild.remove();
+}
+function newsTick(a){
+  if (a.newsReal){ const n=a.newsQueue.shift(); if (n) showNews(a,n.title,scoreHeadline(a,n.title),n.source,n.link); return; }
+  const [t,s]=a.fake[Math.floor(Math.random()*a.fake.length)];
+  showNews(a,t+' (simulada)',s);
+}
+
+// =====================================================================
+//  ESCRITÓRIO 2D — uma sala só, com quarto (mercado fechado) e café (agente pausado)
+// =====================================================================
+const OW=1280, OH=720, WALL=130, SPLIT=1000, MIDY=370;
+const DESK_Y=250;
+const deskX = ix => 90 + ix*162;     // 6 mesas lado a lado
+const DOOR = { Q:320, C:560 };                         // portas do quarto e do café (na parede x=1000)
+const BEDS = [[1030,80],[1150,80],[1030,170],[1150,170],[1030,260],[1150,260]];
+const TABLES = [[1090,500],[1205,575],[1090,650]];
+const SEATS = [[1055,500],[1125,500],[1170,575],[1240,575],[1055,650],[1125,650]];
+
+function makeAgent(a){
+  const ix=DEFS.findIndex(d=>d.id===a.id);
+  return { x:deskX(ix), y:DESK_Y+72, path:[], dir:1, step:0, pose:'stand', state:'work',
+    bubble:`Bom dia! Cuidando do ${a.name}.`, bubbleT:200, task:null, timer:0, queue:[], decision:null, decisionDone:false,
+    say(t,d=180){ this.bubble=t; this.bubbleT=d; } };
+}
+// Onde o agente quer estar: café se pausado sem nada comprado, cama se o mercado dele fechou, senão trabalha.
+function desiredState(a){
+  if (!a.enabled && a.qty===0) return 'cafe';
+  if (marketStopped(W,a)) return 'sleep';
+  return 'work';
+}
+function spot(a,at){
+  const ix=W.assets.indexOf(a);
+  if (at==='desk') return {x:deskX(ix), y:DESK_Y+72};
+  if (at==='tv') return {x:420+ix*52, y:WALL+55};
+  if (at==='coffee') return {x:1235, y:450};
+  if (at==='bed'){ const [bx,by]=BEDS[ix]; return {x:bx+50, y:by+32}; }
+  const [sx,sy]=SEATS[ix]; return {x:sx, y:sy+6};
+}
+const region = p => p.x<SPLIT ? 'L' : (p.y<MIDY ? 'Q' : 'C');
+function route(ag,to){
+  const pts=[], rf=region(ag), rt=region(to);
+  if (rf!==rt){
+    if (rf!=='L') pts.push({x:SPLIT+22,y:DOOR[rf]},{x:SPLIT-22,y:DOOR[rf]});
+    if (rt!=='L') pts.push({x:SPLIT-22,y:DOOR[rt]},{x:SPLIT+22,y:DOOR[rt]});
+  }
+  pts.push(to); ag.path=pts;
+}
+function plan(a){
+  const ag=a.agent;
+  if (ag.state==='sleep'){ ag.queue=[{at:'bed', wait:900, run(){ ag.pose='lie'; ag.say('💤 Zzz... mercado fechado',150); }}]; return; }
+  if (ag.state==='cafe'){
+    ag.queue=[{at:'cafe', wait:500, run(){ ag.pose='sit';
+      ag.say(['☕ Que café bom!','😌 De folga hoje','📰 Só lendo o jornal'][Math.floor(Math.random()*3)],150); }}];
+    return;
+  }
+  ag.queue=[
+    {at:'tv', wait:90, run(){ ag.say(a.lastNews?`"${a.lastNews.title.slice(0,38)}…"`:'Nada de novo nas notícias.'); }},
+    {at:'desk', wait:110, run(){
+      const an=analyze(a); ag.decision=decide(W,a,an);
+      const lbl={buy:'Comprar', sell:ag.decision.frac<1?'Vender metade':'Vender', hold:'Esperar'}[ag.decision.act];
+      ag.say(`${lbl}: ${ag.decision.why}`);
+    }},
+  ];
+  if (Math.random()<0.1) ag.queue.push({at:'coffee', wait:80, run(){ ag.say('☕ Pausa rápida pro café'); }});
+}
+function stepAgent(a){
+  const ag=a.agent;
+  if (ag.bubbleT>0) ag.bubbleT--;
+  const want=desiredState(a);
+  if (want!==ag.state){
+    ag.state=want; ag.queue=[]; ag.task=null; ag.timer=0; ag.decision=null; ag.decisionDone=false; ag.pose='stand';
+    ag.say(want==='sleep' ? '🌙 Mercado fechou, vou descansar' : want==='cafe' ? '☕ Fui desligado, vou tomar um café' : '💼 Voltando ao trabalho!');
+  }
+  if (ag.timer>0){ ag.timer--; if (ag.timer<=0) ag.task=null; return; }
+  if (!ag.task){
+    if (!ag.queue.length){
+      if (ag.state==='work' && ag.decision && ag.decision.act!=='hold' && !ag.decisionDone){
+        ag.decisionDone=true;
+        const d=ag.decision;
+        ag.queue.push({at:'desk', wait:70, run(){ execute(W,a,d);
+          ag.say(isReal() ? '📢 Avisei você na Carteira real!' : d.act==='buy' ? `💵 Comprando ${a.name}!` : '💰 Vendendo!'); }});
+      } else { ag.decision=null; ag.decisionDone=false; plan(a); }
+    }
+    ag.task=ag.queue.shift();
+    const s=spot(a,ag.task.at);
+    if (Math.hypot(s.x-ag.x,s.y-ag.y)>2) ag.pose='stand';      // levanta da cama / cadeira
+    route(ag,s);
+  }
+  if (ag.path.length){
+    const p=ag.path[0], dx=p.x-ag.x, dy=p.y-ag.y, dist=Math.hypot(dx,dy);
+    if (dist>2.4){ ag.x+=dx/dist*2.4; ag.y+=dy/dist*2.4; ag.dir=Math.sign(dx)||ag.dir; ag.step+=0.35; return; }
+    ag.x=p.x; ag.y=p.y; ag.path.shift();
+    if (ag.path.length) return;
+  }
+  ag.timer=ag.task.wait; ag.task.run();
+}
+
+// ---------------- desenho ----------------
+let og;   // contexto do canvas do escritório
+const R=(x,y,w,h,c)=>{ og.fillStyle=c; og.fillRect(Math.round(x),Math.round(y),w,h); };
+function txt(s,x,y,font,color,align='left'){ og.font=font; og.fillStyle=color; og.textAlign=align; og.fillText(s,x,y); og.textAlign='left'; }
+
+function drawWindow(x,y,t){
+  R(x,y,160,80,'#14182b'); R(x+4,y+4,152,72,'#203a6b');
+  for (let i=0;i<8;i++){ const h=18+((i*37+x)%40); R(x+8+i*18,y+76-h,14,h,'#11152a');
+    for (let k=0;k<h-6;k+=8) if ((i+k+Math.floor(t/60))%3) R(x+12+i*18,y+80-h+k,3,3,'#ffd76a'); }
+  R(x+78,y,4,80,'#2b2f4a'); R(x,y+38,160,4,'#2b2f4a');
+}
+function drawPlant(x,y){
+  R(x-12,y-22,24,22,'#a0522d');
+  og.fillStyle='#2f9e5a'; for (let i=0;i<6;i++){ og.beginPath(); og.ellipse(x+Math.cos(i)*12,y-34-Math.sin(i*2)*8,10,5,i,0,6.28); og.fill(); }
+}
+function drawTV(t){
+  R(392,12,316,106,'#111'); R(398,18,304,94,'#0b1530');
+  txt('📺 NOTÍCIAS AO VIVO',408,38,'bold 12px "Segoe UI Emoji",sans-serif','#ffcc4d');
+  const head=W.lastHeadline||'Aguardando manchetes...';
+  og.save(); og.beginPath(); og.rect(400,46,300,60); og.clip();
+  og.font='15px "Segoe UI Emoji",sans-serif'; const w=og.measureText(head).width;
+  const off = w>290 ? (t*1.2)%(w+300) : 0;
+  og.fillStyle='#fff'; og.fillText(head,408-off+(w>290?290:0),80);
+  og.restore();
+  R(392,118,316,4,'#222');
+}
+function drawDesk(a,ix,t){
+  const cx=deskX(ix), x=cx-75, y=DESK_Y-40, ag=a.agent;
+  const working = ag.state==='work' && ag.task && ag.task.at==='desk' && ag.timer>0;
+  // mesa
+  R(x,y+40,150,14,'#8a6a45'); R(x,y+54,150,6,'#6e5236'); R(x+6,y+60,8,38,'#6e5236'); R(x+136,y+60,8,38,'#6e5236');
+  // monitor com o gráfico do ativo
+  R(x+33,y-32,84,60,'#1a1a22'); R(x+37,y-28,76,50,'#06090f'); R(x+70,y+28,10,10,'#1a1a22'); R(x+60,y+36,30,5,'#1a1a22');
+  const pts=a.prices.slice(-36);
+  if (pts.length>2){ const mn=Math.min(...pts), mx=Math.max(...pts);
+    og.strokeStyle=pts[pts.length-1]>=pts[0]?'#3ddc84':'#ff5c6c'; og.lineWidth=1.5; og.beginPath();
+    pts.forEach((v,i)=>{ const px=x+39+i*2.05, py=y+18-(v-mn)/(mx-mn||1)*40; i?og.lineTo(px,py):og.moveTo(px,py); }); og.stroke(); }
+  if (working){ og.fillStyle='rgba(120,200,255,.14)'; og.fillRect(x+22,y-42,106,84); }
+  R(x+50,y+36,50,5,'#30303c');
+  // placa com nome e resultado
+  const rr=roomResult(a);
+  R(x+8,y+66,134,40,'rgba(10,13,24,.85)');
+  txt(`${a.icon} ${a.name}`,cx,y+82,'bold 12px "Segoe UI Emoji",sans-serif','#fff','center');
+  txt(`${rr.emoji} ${rr.tot>0.004?'+':''}${fmtR(rr.tot)}`,cx,y+100,'bold 12px "Segoe UI Emoji",sans-serif',rr.color,'center');
+  if (!a.enabled){ R(x+30,y-58,90,18,'#ffcc4d'); txt('⏸ DESLIGADO',cx,y-45,'bold 11px sans-serif','#222','center'); }
+}
+function drawBed(ix,a,t){
+  const [bx,by]=BEDS[ix];
+  R(bx,by,100,56,'#5b4636'); R(bx+3,by+3,94,50,'#ece6da');       // estrutura e lençol
+  R(bx+6,by+10,24,36,'#ffffff');                                   // travesseiro
+  const lying = a && a.agent.pose==='lie' && a.agent.state==='sleep';
+  const cover = a ? a.theme.shirt : '#7a83b0';
+  R(bx+32,by+6,64,44,cover); R(bx+32,by+6,64,6,'rgba(255,255,255,.25)');   // cobertor
+  if (lying){
+    R(bx+10,by+18,16,18,'#f1c27d'); R(bx+8,by+16,6,22,'#3a2414');      // cabeça no travesseiro
+    R(bx+40,by+12,50,32,'rgba(0,0,0,.12)');                         // volume do corpo
+    const z=Math.floor(t/30)%3;
+    txt('z'.repeat(z+1),bx+30,by-4-z*4,'bold 14px sans-serif','#c9d1ff');
+  }
+  if (a) txt(a.icon,bx+86,by+52,'12px "Segoe UI Emoji",sans-serif','#fff','center');
+}
+function drawCafe(t){
+  // máquina de café
+  R(1222,392,36,50,'#444a5e'); R(1226,398,28,14,'#1d2030'); R(1234,422,12,10,'#fff');
+  if (Math.floor(t/20)%3===0) R(1239,412-(t%20)/2,2,4,'#ddd');
+  // mesinhas redondas
+  for (const [x,y] of TABLES){
+    og.fillStyle='#6e5236'; og.beginPath(); og.ellipse(x,y+4,26,14,0,0,6.28); og.fill();
+    og.fillStyle='#8a6a45'; og.beginPath(); og.ellipse(x,y,26,14,0,0,6.28); og.fill();
+    R(x-3,y+12,6,16,'#5b4636');
+  }
+  for (const [x,y] of SEATS){ og.fillStyle='#3a3f5c'; og.beginPath(); og.ellipse(x,y+12,10,6,0,0,6.28); og.fill(); }
+}
+function drawPerson(a,t){
+  const ag=a.agent, th=a.theme, {x,y}=ag;
+  if (ag.pose==='lie') return;                                      // desenhado dentro da cama
+  const sit = ag.pose==='sit', moving=ag.path.length>0, leg=moving?Math.sin(ag.step)*4:0;
+  og.fillStyle='rgba(0,0,0,.3)'; og.beginPath(); og.ellipse(x,y+2,14,5,0,0,6.28); og.fill();
+  if (!sit){ R(x-7,y-16,5,16+leg/2,'#26314f'); R(x+2,y-16,5,16-leg/2,'#26314f'); R(x-8,y-2+leg/2,7,3,'#111'); R(x+1,y-2-leg/2,7,3,'#111'); }
+  else { R(x-7,y-14,14,8,'#26314f'); }
+  const by = sit ? y-8 : y;                                          // sentado fica mais baixo
+  R(x-10,by-40,20,25,th.shirt); R(x-2,by-40,4,14,th.tie);
+  const arm=moving?Math.sin(ag.step)*3:(ag.timer>0&&ag.state==='work'?Math.sin(t/3)*2:0);
+  R(x-14,by-38+arm,5,18,th.shirt); R(x+9,by-38-arm,5,18,th.shirt);
+  R(x-14,by-21+arm,5,4,'#f1c27d'); R(x+9,by-21-arm,5,4,'#f1c27d');
+  if (sit){ R(x+12,by-26,7,8,'#fff'); R(x+19,by-24,2,4,'#fff'); if (Math.floor(t/25)%2) R(x+14,by-32,2,4,'#ddd'); }   // xícara
+  R(x-8,by-58,16,18,'#f1c27d'); R(x-9,by-60,18,6,'#3a2414');
+  const ex=ag.dir>0?2:-2; R(x-4+ex,by-50,2,3,'#111'); R(x+3+ex,by-50,2,3,'#111');
+  og.strokeStyle='#222'; og.lineWidth=1; og.strokeRect(x-6+ex,by-51,5,4); og.strokeRect(x+1+ex,by-51,5,4);
+}
+function drawBubble(x,y,text){
+  if (text.length>48) text=text.slice(0,47)+'…';
+  og.font='12px "Segoe UI Emoji",sans-serif'; const w=Math.min(320,og.measureText(text).width+16);
+  const bx=Math.max(4,Math.min(OW-w-4,x-w/2));
+  og.fillStyle='#fff'; og.strokeStyle='#222'; og.lineWidth=2; og.beginPath(); og.roundRect(bx,y-26,w,24,6); og.fill(); og.stroke();
+  og.beginPath(); og.moveTo(x-5,y-2); og.lineTo(x,y+6); og.lineTo(x+5,y-2); og.fill();
+  og.fillStyle='#111'; og.fillText(text,bx+8,y-9);
+}
+function drawOffice(t){
+  // ---- área de trabalho (esquerda)
+  R(0,0,SPLIT,WALL,'#2b2f4a'); for (let x=0;x<SPLIT;x+=48) R(x,0,2,WALL,'#272b44'); R(0,WALL-6,SPLIT,8,'#1d2036');
+  drawWindow(60,22,t); drawWindow(800,22,t); drawTV(t);
+  for (let y=WALL;y<OH;y+=24) for (let x=0;x<SPLIT;x+=48) R(x+((y/24)%2?24:0)-24,y,48,24,((x/48+y/24)%2)?'#5a4632':'#634d37');
+  R(300,460,400,150,'#3b2850'); R(310,470,380,130,'#4a3264');          // tapete central
+  drawPlant(40,690); drawPlant(960,690); drawPlant(40,200);
+  // ---- quarto (direita, em cima)
+  R(SPLIT,0,OW-SPLIT,60,'#2a2f55'); R(SPLIT,60,OW-SPLIT,MIDY-60,'#283a5e');
+  for (let y=60;y<MIDY;y+=20) R(SPLIT,y,OW-SPLIT,1,'#2c4068');
+  txt('💤 QUARTO',SPLIT+16,38,'bold 14px "Segoe UI Emoji",sans-serif','#c9d1ff');
+  txt('mercado fechado',SPLIT+125,38,'11px sans-serif','#8a90b0');
+  // ---- café (direita, embaixo)
+  R(SPLIT,MIDY,OW-SPLIT,50,'#4a3626');
+  for (let y=MIDY+50;y<OH;y+=20) for (let x=SPLIT;x<OW;x+=20) R(x,y,20,20,((x+y)/20)%2?'#d9cbb3':'#c4b393');
+  txt('☕ CAFÉ',SPLIT+16,MIDY+32,'bold 14px "Segoe UI Emoji",sans-serif','#ffe2b0');
+  txt('agente desligado',SPLIT+95,MIDY+32,'11px sans-serif','#c9a978');
+  drawCafe(t);
+  // ---- paredes e portas
+  R(SPLIT-4,0,8,DOOR.Q-30,'#1d2036'); R(SPLIT-4,DOOR.Q+30,8,DOOR.C-DOOR.Q-60,'#1d2036'); R(SPLIT-4,DOOR.C+30,8,OH-DOOR.C-30,'#1d2036');
+  R(SPLIT,MIDY-4,OW-SPLIT,8,'#1d2036');
+  // ---- móveis com dono
+  W.assets.forEach((a,ix)=>drawDesk(a,ix,t));
+  BEDS.forEach((_,ix)=>drawBed(ix,W.assets[ix],t));
+  // ---- pessoas (de trás pra frente) e balões
+  const people=[...W.assets].sort((p,q)=>p.agent.y-q.agent.y);
+  people.forEach(a=>drawPerson(a,t));
+  people.forEach(a=>{
+    const ag=a.agent, ix=W.assets.indexOf(a), top = ag.pose==='lie' ? (BEDS[ix][1]+4) : (ag.pose==='sit' ? ag.y-78 : ag.y-70) - (ix%2 && ag.y<DESK_Y+120 ? 30 : 0);   // mesas vizinhas: balões em alturas alternadas
+    const bx = ag.pose==='lie' ? BEDS[W.assets.indexOf(a)][0]+50 : ag.x;
+    if (ag.bubble && ag.bubbleT>0) drawBubble(bx,top,ag.bubble);
+    else if (ag.pose!=='lie') txt(roomResult(a).emoji,ag.x,top+4,'18px "Segoe UI Emoji",sans-serif','#fff','center');
+  });
+}
+
+// Gráfico de cada agente (cartões embaixo da sala)
+function drawChart(a){
+  const cg=a.cg, Wc=a.chartEl.width, Hc=a.chartEl.height, c=a.cfg;
+  const p=a.prices.slice(-150), off=a.candle-(a.prices.length-1)+(a.prices.length-p.length);
+  cg.fillStyle='#10131f'; cg.fillRect(0,0,Wc,Hc); if (p.length<2) return;
+  const mn=Math.min(...p)*0.999, mx=Math.max(...p)*1.001, X=i=>52+i*(Wc-60)/(p.length-1), Y=v=>Hc-15-(v-mn)/(mx-mn)*(Hc-30);
+  cg.strokeStyle='#22273d'; cg.fillStyle='#6a7090'; cg.font='10px monospace';
+  for (let k=0;k<=4;k++){ const v=mn+(mx-mn)*k/4; cg.beginPath(); cg.moveTo(52,Y(v)); cg.lineTo(Wc,Y(v)); cg.stroke();
+    cg.fillText(a.dec?v.toFixed(3):Math.round(v/1000)+'k',2,Y(v)+3); }
+  const line=(arr,col,w)=>{ cg.strokeStyle=col; cg.lineWidth=w; cg.beginPath(); let s=false;
+    arr.forEach((v,i)=>{ if(v==null) return; s?cg.lineTo(X(i),Y(v)):cg.moveTo(X(i),Y(v)); s=true; }); cg.stroke(); };
+  line(p,'#c9d1ff',1.6);
+  line(smaSeries(a.prices,c.smaShort).slice(-p.length),'#ffcc4d',1);
+  line(smaSeries(a.prices,c.smaLong).slice(-p.length),'#4da3ff',1);
+  if (a.qty>0){ const e=a.costBRL/a.qty; if (e>mn && e<mx){ cg.strokeStyle='rgba(61,220,132,.5)'; cg.setLineDash([4,4]);
+    cg.beginPath(); cg.moveTo(52,Y(e)); cg.lineTo(Wc,Y(e)); cg.stroke(); cg.setLineDash([]); } }
+  a.trades.forEach(t=>{ const i=t.i-off; if (i<0) return; cg.fillStyle=t.type==='buy'?'#3ddc84':'#ff5c6c'; cg.font='14px sans-serif';
+    cg.fillText(t.type==='buy'?'▲':'▼',X(i)-6,Y(t.price)+(t.type==='buy'?16:-6)); });
+}
+
+// =====================================================================
+//  PLACAR E CARTÕES NA TELA
+// =====================================================================
+function buildScoreboard(){
+  const sb=document.createElement('div'); sb.id='scoreboard'; sb.className='scoreboard';
+  sb.innerHTML=`<div class="sc"><div class="note">Resultado total</div><div class="v" id="sc-total" style="font-size:22px">—</div><div class="note" id="sc-total-sub"></div></div>`+
+    W.assets.map(a=>`<div class="sc" id="sc-${a.id}">
+      <div class="sc-head"><span>${a.icon} <b>${a.name}</b></span><button class="toggle on" id="tg-${a.id}">● Ligado</button></div>
+      <div id="pnl-${a.id}"></div>
+      <div class="note" id="sc-state-${a.id}" style="margin-top:4px"></div></div>`).join('');
+  $('scoreTop').appendChild(sb);
+  W.assets.forEach(a=>$('tg-'+a.id).onclick=()=>toggleAsset(a));
+}
+function placeScoreboard(){
+  (W.scorePos==='top' ? $('scoreTop') : $('scoreBottom')).appendChild($('scoreboard'));
+  $('scorePosBtn').textContent = W.scorePos==='top' ? '⬇ Mover placar para baixo da sala' : '⬆ Mover placar para cima da sala';
+}
+function buildAssetCard(a){
+  const c=a.cfg, card=document.createElement('div'); card.className='card';
+  card.innerHTML=`
+    <div class="room-head">
+      <h2>${a.icon} ${a.name} <span class="note">(${a.sub||a.sym})</span></h2>
+      <span class="badge" id="mkt-${a.id}"></span>
+    </div>
+    <div class="row">
+      <div class="stat"><div class="note">Preço agora</div><div class="v" id="price-${a.id}">—</div><div class="note" id="ptime-${a.id}"></div></div>
+      <div class="stat"><div class="note">Variação</div><div class="v" id="chg-${a.id}">—</div></div>
+      <div class="stat"><div class="note">RSI</div><div class="v" id="rsi-${a.id}">—</div></div>
+      <div class="stat"><div class="note">Humor</div><div class="v" id="humor-${a.id}" style="font-size:15px">—</div></div>
+    </div>
+    <canvas id="chart-${a.id}" width="740" height="170" style="width:100%;margin-top:8px"></canvas>
+    <div class="note">Amarela: média ${c.smaShort} • Azul: média ${c.smaLong} • ▲ compra • ▼ venda • <span id="src-${a.id}"></span></div>`;
+  $('assetCards').appendChild(card);
+  a.chartEl=$('chart-'+a.id); a.cg=a.chartEl.getContext('2d');
+}
+function agentStateText(a){
+  const s=a.agent.state;
+  if (s==='sleep') return '💤 Dormindo (mercado fechado)';
+  if (s==='cafe') return '☕ No café (desligado)';
+  return a.enabled ? '💼 Trabalhando' : '⏸ Desligado, só cuidando da compra';
+}
+function toggleAsset(a){
+  a.enabled=!a.enabled;
+  const b=$('tg-'+a.id);
+  b.className='toggle '+(a.enabled?'on':'off');
+  b.textContent=a.enabled?'● Ligado':'⏸ Desligado';
+  if (a.enabled) W.log('Agente ligado de novo. Voltando a procurar oportunidades.', 'up', a);
+  else W.log(a.qty>0
+    ? `Agente desligado. Não compro mais nada, mas continuo cuidando de ${fmtQ(a,a.qty)} (vendo no lucro ou no stop).`
+    : 'Agente desligado. Vou pro café e não compro nada até você ligar de novo.', '', a);
+  a.agent.queue=[]; a.agent.task=null; a.agent.timer=0;
+}
+
+// =====================================================================
+//  CARTEIRA REAL — os agentes só AVISAM; você opera na sua corretora e anota aqui
+// =====================================================================
+const isLive = () => W.mode!=='sim';           // ao vivo e carteira real usam o preço real
+const isReal = () => W.mode==='real';
+
+// O agente decidiu comprar ou vender: na carteira real ele só calcula e te avisa, sem mexer no dinheiro.
+function signalTrade(w,a,d){
+  if (a.id==='eurusd'){ a.agent?.say('Na carteira real eu só estudo o EUR/USD'); return; }
+  if ((W.ignored[a.id+d.act]||0) > Date.now()) return;     // você ignorou esse aviso há menos de 1 hora
+  const c=a.cfg, price=last(a);
+  let qty=0, brl=0;
+  if (d.act==='buy'){
+    if (!a.enabled || modeOf(w,a)!=='normal') return;
+    brl=tranche(w,a);
+    if (brl<10){ a.agent?.say('Sem dinheiro livre registrado para comprar'); return; }
+    qty=brl/(price*(1+c.cost));
+    if (a.lot){ qty=Math.floor(qty/a.lot)*a.lot; if (qty<a.lot){ a.agent?.say('O limite não dá nem 1 cota'); return; } brl=qty*price*(1+c.cost); }
+  } else {
+    if (a.qty<=0) return;
+    const frac=d.frac ?? 1;
+    qty=frac>=1 ? a.qty : a.qty*frac;
+    if (a.lot){ qty=Math.floor(qty/a.lot)*a.lot; if (qty<a.lot) qty=a.qty; }
+    brl=qty*price*(1-c.cost);
+  }
+  const old=W.signals.find(s=>s.aid===a.id && s.act===d.act);
+  const s={ id: old?old.id:Date.now()+Math.random(), t: old?old.t:Date.now(), upd:Date.now(), aid:a.id, act:d.act, qty, price, brl,
+            why:d.why, stop:/stop/.test(d.why) };
+  if (old) Object.assign(old,s);
+  else {
+    W.signals.unshift(s);
+    W.log(`📢 AVISO: as regras ${d.act==='buy'?'comprariam':'venderiam'} ${fmtQ(a,qty)} a ${fmtP(a,price)} (${fmtR(brl)}) — ${d.why}. Você decide na sua corretora.`, d.act==='buy'?'up':'down', a);
+    beep();
+  }
+  renderReal();
+}
+function beep(){
+  try { const ac=new (window.AudioContext||window.webkitAudioContext)(), o=ac.createOscillator(), g=ac.createGain();
+    o.frequency.value=880; g.gain.value=0.06; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+0.18); } catch(e){}
+}
+
+// Você conta o que fez de verdade na corretora: o escritório atualiza a carteira real.
+function realSnapshot(){ saveBook('real'); W.realUndo.push(JSON.stringify(W.books.real)); if (W.realUndo.length>20) W.realUndo.shift(); }
+function registerReal(a, act, qty, price, fee){
+  if (!(qty>0) || !(price>0) || fee<0) return 'Preencha quantidade e preço.';
+  if (act==='buy'){
+    const total=qty*price+fee;
+    if (total>W.brl+0.005) return `Você só tem ${fmtR(W.brl)} registrados na corretora. Registre o depósito primeiro.`;
+    realSnapshot();
+    if (a.qty===0){ a.peak=0; a.partialDone=false; a.steps=0; a.tradePnl=0; a.patience=null; }
+    W.brl-=total; a.qty+=qty; a.costBRL+=total; a.steps++;
+    a.trades.push({i:a.candle, type:'buy', price});
+    W.log(`✍️ Você registrou: COMPROU ${fmtQ(a,qty)} a ${fmtP(a,price)} (taxa ${fmtR(fee)}, total ${fmtR(total)}).`, 'up', a);
+  } else {
+    if (qty>a.qty+1e-9) return `Você só tem ${fmtQ(a,a.qty)} registrados.`;
+    realSnapshot();
+    const full=qty>=a.qty-1e-9, cost=full?a.costBRL:a.costBRL*qty/a.qty, brl=qty*price-fee, lucro=brl-cost;
+    W.brl+=brl; a.qty-=qty; a.costBRL-=cost; a.realized+=lucro; W.realized+=lucro; a.tradePnl+=lucro;
+    a.trades.push({i:a.candle, type:'sell', price});
+    if (!full) a.partialDone=true;
+    else { a.qty=0; a.costBRL=0; a.patience=null; a.closed.push(a.tradePnl);
+      if (a.tradePnl<0){ a.consecLoss++; if (a.consecLoss>=a.cfg.maxConsecLosses){ a.cooldownUntil=a.candle+a.cfg.cooldownCandles; a.consecLoss=0; } } else a.consecLoss=0; }
+    W.log(`✍️ Você registrou: VENDEU ${fmtQ(a,qty)} a ${fmtP(a,price)} (taxa ${fmtR(fee)}) — resultado ${lucro>=0?'+':''}${fmtR(lucro)}.`, lucro>=0?'up':'down', a);
+  }
+  W.signals=W.signals.filter(s=>s.aid!==a.id);      // avisos daquele agente ficam resolvidos
+  saveAll(); renderReal();
+  return '';
+}
+
+function buildRealPanel(){
+  const p=$('realPanel');
+  p.innerHTML=`
+    <h2>💰 Carteira real — <span class="note">você opera, o agente só avisa</span></h2>
+    <div class="note" style="margin-bottom:8px">
+      Aqui nenhuma ordem é enviada a lugar nenhum. Quando as regras de um agente dariam compra ou venda, aparece um aviso abaixo.
+      Se quiser, faça a operação <b>você mesmo</b> no app da sua corretora e depois anote aqui o que fez (quantidade, preço e taxa).
+      Comece clicando em <b>+ Registrar depósito</b> (no quadro 💼 Seu dinheiro) com quanto você colocou na corretora. Os avisos são o resultado das regras do agente, não recomendação de investimento.
+    </div>
+    <h3 style="margin:6px 0">📢 Avisos</h3>
+    <div id="sigList"></div>
+    <h3 style="margin:12px 0 6px">✍️ Anotar o que eu fiz na corretora</h3>
+    <div class="controls" style="flex-wrap:wrap;gap:6px">
+      <select id="rAsset">${W.assets.map(a=>`<option value="${a.id}">${a.icon} ${a.name}</option>`).join('')}</select>
+      <select id="rAct"><option value="buy">Comprei</option><option value="sell">Vendi</option></select>
+      <label>Quantidade <input id="rQty" type="number" step="any" min="0" style="width:100px"></label>
+      <label>Preço (R$ por unidade) <input id="rPrice" type="number" step="any" min="0" style="width:110px"></label>
+      <label>Taxas (R$) <input id="rFee" type="number" step="any" min="0" value="0" style="width:80px"></label>
+      <button id="rSave">Registrar</button>
+      <button id="rUndo">↶ Desfazer último registro</button>
+    </div>
+    <div class="note" id="rMsg" style="margin-top:6px"></div>`;
+  $('rSave').onclick=()=>{
+    const a=W.assets.find(x=>x.id===$('rAsset').value);
+    const err=registerReal(a, $('rAct').value, +$('rQty').value, +$('rPrice').value, +$('rFee').value||0);
+    $('rMsg').innerHTML = err ? `<span class="down">${err}</span>` : '<span class="up">Registrado ✔</span>';
+    if (!err){ $('rQty').value=''; $('rPrice').value=''; $('rFee').value=0; }
+  };
+  $('rUndo').onclick=()=>{
+    if (!W.realUndo.length){ $('rMsg').textContent='Nada para desfazer.'; return; }
+    W.books.real=JSON.parse(W.realUndo.pop()); loadBook('real'); W.log('↶ Último registro da carteira real desfeito.'); saveAll();
+    $('rMsg').innerHTML='<span class="up">Desfeito ✔</span>';
+  };
+  $('sigList').onclick=e=>{
+    const b=e.target.closest('button[data-sig]'); if (!b) return;
+    const s=W.signals.find(x=>String(x.id)===b.dataset.sig); if (!s) return;
+    if (b.dataset.do==='ignore'){ W.signals=W.signals.filter(x=>x!==s); W.ignored[s.aid+s.act]=Date.now()+60*60000; W.log('Aviso ignorado por você.', '', W.assets.find(a=>a.id===s.aid)); saveAll(); renderReal(); return; }
+    // "Fiz": preenche o formulário; você confere com o que a corretora mostrou e registra
+    const a=W.assets.find(x=>x.id===s.aid);
+    $('rAsset').value=s.aid; $('rAct').value=s.act;
+    $('rQty').value=+s.qty.toFixed(a.lot?0:6); $('rPrice').value=+s.price.toFixed(a.dec??4);
+    $('rMsg').textContent='Confira a quantidade, o preço e a taxa com o que a corretora mostrou, e clique em Registrar.';
+    $('rQty').focus();
+  };
+}
+function renderReal(){
+  const on=isReal();
+  $('realPanel').style.display=on?'':'none';
+  const pend=W.signals.length;
+  document.title=(on&&pend?`(${pend}) 📢 `:'')+'Escritório do Trader';
+  if (!on) return;
+  const ago=t=>{ const m=Math.floor((Date.now()-t)/60000); return m<1?'agora':m<60?`há ${m} min`:`há ${Math.floor(m/60)}h${String(m%60).padStart(2,'0')}`; };
+  $('sigList').innerHTML = pend ? W.signals.map(s=>{ const a=W.assets.find(x=>x.id===s.aid), old=Date.now()-s.upd>30*60000;
+    return `<div class="sig ${s.act}">
+      <div><b>${a.icon} ${a.name}: ${s.act==='buy'?'🟢 COMPRARIA':(s.stop?'🛑 VENDERIA TUDO (stop)':'🔴 VENDERIA')}</b> ${fmtQ(a,s.qty)} a ~${fmtP(a,s.price)} ≈ ${fmtR(s.brl)}</div>
+      <div class="note">${s.why} • ${ago(s.t)}${old?' • <span class="down">aviso antigo, o preço pode ter mudado</span>':''}</div>
+      <div style="margin-top:4px"><button data-sig="${s.id}" data-do="did">✅ Fiz na corretora</button> <button data-sig="${s.id}" data-do="ignore" title="Esconde este aviso por 1 hora">✖ Ignorar (1 h)</button></div>
+    </div>`; }).join('')
+    : '<div class="note">Nenhum aviso agora. Os agentes estão analisando e avisam quando as regras deles dariam compra ou venda.</div>';
+}
+
+// =====================================================================
+//  PAINEL
+// =====================================================================
+const MODOS={normal:['😎 Tranquilo',''], paciencia:['🧘 Paciência','down'], esfriando:['☕ Esfriando','down'], parado:['🛑 Parado hoje','down']};
+const sg = v => v>0.004?'up':v<-0.004?'down':'';
+const money = (id,v) => { $(id).textContent=(v>0.004?'+':'')+fmtR(v); $(id).className=($(id).className.includes('v')?'v ':'')+sg(v); };
+function ui(){
+  const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const eq=equity(W), inv=invested(W);
+  let aberto=0, allClosed=[];
+  for (const a of W.assets){
+    const p=last(a), p0=a.prices[0];
+    $('price-'+a.id).textContent=fmtP(a,p);
+    const ch=p/p0-1; $('chg-'+a.id).textContent=pct(ch); $('chg-'+a.id).className='v '+sg(ch);
+    $('rsi-'+a.id).textContent=rsi(a.prices,a.cfg.rsiLen).toFixed(0);
+    const st=a.enabled?MODOS[modeOf(W,a)]:['⏸ Desligado','down'];
+    $('humor-'+a.id).textContent=st[0]; $('humor-'+a.id).className='v '+st[1];
+    $('src-'+a.id).textContent=a.realChart?(isLive()?'gráfico REAL (15 min)':'histórico real + preço simulado'):'gráfico simulado';
+    if (!isLive()){ $('mkt-'+a.id).textContent='🧪 simulado'; $('mkt-'+a.id).style.color=''; $('ptime-'+a.id).textContent='preço inventado'; }
+    else if (!a.priceTime){ $('mkt-'+a.id).textContent='…'; $('ptime-'+a.id).textContent='buscando cotação…'; }
+    else {
+      const stp=marketStopped(W,a), mins=Math.floor((Date.now()-priceSeen(a))/60000);
+      $('mkt-'+a.id).textContent=stp?'🌙 mercado parado':'🟢 mercado andando';
+      $('mkt-'+a.id).style.color=stp?'var(--acc)':'var(--up)';
+      $('ptime-'+a.id).textContent='atualizado às '+hm(priceSeen(a))+(feedDelay(a)?' (B3 com ~15 min de atraso)':'')+(stp?` (há ${mins>=60?Math.floor(mins/60)+'h'+String(mins%60).padStart(2,'0'):mins+' min'} sem mudar)`:'');
+    }
+    const ab=posValue(a)-a.costBRL; aberto+=ab; allClosed.push(...a.closed);
+    const tot=a.realized+ab;
+    const rr=roomResult(a);
+    $('sc-'+a.id).style.borderColor=rr.color==='#c9d1ff'?'var(--line)':rr.color;
+    $('sc-state-'+a.id).textContent=agentStateText(a);
+    $('pnl-'+a.id).innerHTML=`<span class="pnlBadge" style="background:${rr.bg};color:${rr.color}">${rr.emoji} ${rr.label}: ${rr.tot>0.004?'+':''}${fmtR(rr.tot)}</span>`;
+  }
+  const total=W.realized+aberto;
+  $('sc-total').textContent=(total>0.004?'+':'')+fmtR(total); $('sc-total').className='v '+sg(total);
+  $('sc-total-sub').textContent='de '+fmtR(W.deposited)+' depositados ('+pct(W.deposited?total/W.deposited:0)+')';
+  $('dep').textContent=fmtR(W.deposited); money('lucroTot',total); $('eq').textContent=fmtR(eq);
+  $('holdings').innerHTML=`<div class="stat"><div class="note">Em reais (caixa)</div><div>${fmtR(W.brl)}</div></div>`+
+    W.assets.map(a=>`<div class="stat"><div class="note">Em ${a.name.toLowerCase()}</div><div>${fmtR(posValue(a))}</div><div class="note">${fmtQ(a,a.qty)}</div></div>`).join('');
+  money('lucroReal',W.realized); money('lucroAberto',aberto);
+  const rent=W.deposited?total/W.deposited:0; $('rent').textContent=pct(rent); $('rent').className='v '+sg(rent*W.deposited);
+  const n=allClosed.length, w=allClosed.filter(x=>x>0).length, open=W.assets.filter(a=>a.qty>0).length;
+  $('nOps').textContent=n+(open?` (+${open} aberta${open>1?'s':''})`:'');
+  $('acertos').textContent=n?`${w} de ${n} (${Math.round(w/n*100)}%)`:'—';
+  $('melhorPior').innerHTML=n?`<span class="up">${fmtR(Math.max(...allClosed))}</span> / <span class="${Math.min(...allClosed)<0?'down':'up'}">${fmtR(Math.min(...allClosed))}</span>`:'—';
+  $('perAsset').innerHTML=W.assets.map(a=>{ const ab=posValue(a)-a.costBRL;
+    return `<tr><td>${a.icon} ${a.name}</td><td>${a.enabled?'<span class="up">ligada</span>':'<span class="down">pausada</span>'}</td>
+      <td>${fmtR(posValue(a))}</td><td class="${sg(a.realized)}">${fmtR(a.realized)}</td><td class="${sg(ab)}">${fmtR(ab)}</td><td style="color:${roomResult(a).color}">${roomResult(a).emoji} ${fmtR(roomResult(a).tot)}</td><td>${a.closed.length}${a.qty>0?' +1':''}</td></tr>`; }).join('');
+  const expo=eq?inv/eq:0, dia=W.dayStartEq?eq/W.dayStartEq-1:0;
+  $('expo').textContent=(expo*100).toFixed(0)+'%'; $('expoMax').textContent='limite total '+(CFG.maxTotal*100)+'%';
+  $('caixaPct').textContent=((1-expo)*100).toFixed(0)+'%';
+  $('dia').textContent=pct(dia); $('dia').className='v '+sg(dia); $('diaMax').textContent='todas param se chegar a '+pct(CFG.dailyLossLimit);
+}
+function renderRules(){
+  const P=v=>(v*100).toLocaleString('pt-BR')+'%';
+  $('regras').innerHTML=
+    `• Nunca investe mais de <b>${P(CFG.maxTotal)}</b> do dinheiro somando todas as salas. Perdeu <b>${P(CFG.dailyLossLimit)}</b> no dia: todas param.<br>`+
+    `• Sala <b>pausada</b>: não compra nada, mas continua vendendo no lucro e protegendo com o stop.<br>`+
+    CFG.groups.map(gr=>`• Limite de <b>${P(gr.max)}</b> para ${gr.name}.<br>`).join('')+
+    W.assets.map(a=>{ const c=a.cfg; return `• ${a.icon} <b>${a.name}</b>: até ${P(c.maxShare)} do dinheiro, em ${c.entrySteps} partes • `+
+      `metade em ${P(c.partialTake)}, tudo em ${P(c.fullTake)} • corta em ${P(c.smallStop)} • paciência se cair ${P(c.bigLoss)} • stop de segurança ${P(c.hardStop)}`; }).join('<br>');
+}
+
+// =====================================================================
+//  TESTE NO HISTÓRICO
+// =====================================================================
+function runBacktest(src, over={}, from=0, to=null){
+  const def=DEFS.find(d=>d.id===src.id);
+  const a=makeAsset(def); a.cfg={...src.cfg, ...over}; a.hist=src.hist; a.daily=src.daily;
+  const H=a.hist; to=to??H.length;
+  const w={ brl:CFG.startBRL, deposited:CFG.startBRL, realized:0, dayStartEq:CFG.startBRL, haltedDay:false, dayKey:'', mode:'bt', assets:[a], log:()=>{} };
+  const D=a.daily; let di=0; const curve=[]; let peak=CFG.startBRL, maxDD=0;
+  for (let i=from;i<to;i++){
+    a.prices.push(H[i].c); if (a.prices.length>300) a.prices.shift(); a.candle=i;
+    newDayIfNeeded(w,'d'+Math.floor(i/CFG.dayCandles));
+    while (di<D.length && D[di].t<=H[i].t) di++;                // só os dias que já tinham passado
+    if (di>60){ const dc=D.slice(0,di).map(x=>x.c); const s20=sma(dc,20), s60=sma(dc,60); a.dailyTrend=(s20-s60)/s60; }
+    riskGuard(w,a);
+    if (a.prices.length>a.cfg.smaLong+2) execute(w,a,decide(w,a,analyze(a)));
+    const eq=equity(w); curve.push(eq); peak=Math.max(peak,eq); maxDD=Math.min(maxDD,eq/peak-1);
+  }
+  if (a.qty>0) execute(w,a,{act:'sell',frac:1,why:'fim do teste'});
+  const n=a.closed.length, first=H[from].c, lastP=H[to-1].c;
+  return { n, wins:a.closed.filter(x=>x>0).length, profit:equity(w)-CFG.startBRL, ret:equity(w)/CFG.startBRL-1, maxDD, curve,
+    best:n?Math.max(...a.closed):0, worst:n?Math.min(...a.closed):0, hold:a.cfg.maxShare*(lastP/first-1), move:lastP/first-1,
+    from:H[from].t, to:H[to-1].t };
+}
+function showBacktest(){
+  const a=W.assets.find(x=>x.id===$('btAsset').value);
+  if (!a.hist.length){ $('btNote').textContent='Sem histórico real: abra o escritório pelo server.js.'; return; }
+  const r=runBacktest(a), d=t=>new Date(t).toLocaleDateString('pt-BR');
+  const cell=(l,v,c='')=>`<div class="stat"><div class="note">${l}</div><div class="v ${c}">${v}</div></div>`;
+  $('btRes').innerHTML=cell('Resultado do agente',(r.profit>0?'+':'')+fmtR(r.profit),sg(r.profit))+cell('Rentabilidade',pct(r.ret),sg(r.ret))+
+    cell('Maior queda',pct(r.maxDD),'down')+cell('Operações',r.n)+cell('Acertos',r.n?`${r.wins} (${Math.round(r.wins/r.n*100)}%)`:'—')+
+    cell(`Só segurar (${(a.cfg.maxShare*100).toFixed(0)}%)`,pct(r.hold),sg(r.hold));
+  $('btNote').innerHTML=`${a.icon} ${a.name}, de ${d(r.from)} a ${d(r.to)}. O preço foi ${pct(r.move)} no período. Melhor operação ${fmtR(r.best)}, pior ${fmtR(r.worst)}. Inclui custo de ${(a.cfg.cost*100).toFixed(2).replace('.',',')}% por ordem. Não inclui notícias (não temos as manchetes antigas).`;
+  const c=$('btChart'), x=c.getContext('2d'); c.style.display='block';
+  const cv=r.curve, mn=Math.min(...cv), mx=Math.max(...cv), Wc=c.width, Hc=c.height, Y=v=>Hc-10-(v-mn)/((mx-mn)||1)*(Hc-20);
+  x.fillStyle='#10131f'; x.fillRect(0,0,Wc,Hc);
+  x.strokeStyle='#3a4170'; x.setLineDash([4,4]); x.beginPath(); x.moveTo(0,Y(CFG.startBRL)); x.lineTo(Wc,Y(CFG.startBRL)); x.stroke(); x.setLineDash([]);
+  x.strokeStyle=r.profit>=0?'#3ddc84':'#ff5c6c'; x.lineWidth=1.5; x.beginPath();
+  cv.forEach((v,i)=>{ const px=i*Wc/(cv.length-1); i?x.lineTo(px,Y(v)):x.moveTo(px,Y(v)); }); x.stroke();
+  x.fillStyle='#8a90b0'; x.font='10px monospace'; x.fillText(`patrimônio no teste: ${fmtR(mx)} máx / ${fmtR(mn)} mín`,6,12);
+  W.log(`Teste no histórico: ${r.n} operações, resultado ${r.profit>0?'+':''}${fmtR(r.profit)} (${pct(r.ret)}).`, r.profit>=0?'up':'down', a);
+}
+
+// =====================================================================
+//  LOOP PRINCIPAL
+// =====================================================================
+let frame=0;
+function loop(){
+  if (!W.paused){
+    for (let k=0;k<W.speed;k++){
+      frame++;
+      W.assets.forEach((a,ix)=>{
+        stepAgent(a);
+        if (W.mode==='sim' && frame%30===0) simTick(a);
+        if ((frame+ix*300)%600===0) newsTick(a);
+      });
+      if (W.mode==='sim' && frame%30===0){ W.simCandles++; newDayIfNeeded(W,'s'+Math.floor(W.simCandles/CFG.dayCandles)); }
+    }
+  }
+  if (isLive() && frame%60===0) newDayIfNeeded(W,new Date().toDateString());
+  drawOffice(frame);
+  if (frame%10===0){ W.assets.forEach(drawChart); ui(); }
+  requestAnimationFrame(loop);
+}
+setInterval(()=>{ if (isLive()) W.assets.forEach(liveTick); }, CFG.liveRefreshMs);
+setInterval(()=>{ if (W.ready) renderReal(); }, 5000);
+
+// =====================================================================
+//  BOTÕES
+// =====================================================================
+$('pause').onclick=()=>{ W.paused=!W.paused; $('pause').textContent=W.paused?'▶ Continuar':'⏸ Pausar tudo'; };
+$('speed').onchange=e=>W.speed=+e.target.value;
+$('mode').onchange=async e=>{
+  const old=W.mode;
+  saveBook(old);
+  W.mode=e.target.value;
+  loadBook(W.mode);
+  W.log({live:'Carteira AO VIVO (dinheiro de mentira, preço real). As outras ficaram guardadas.',
+          sim:'Carteira SIMULADA (dinheiro de mentira, preço inventado). As outras ficaram guardadas.',
+          real:'💰 Carteira REAL: os agentes não operam, só avisam. Você faz as operações na sua corretora e anota aqui.'}[W.mode]);
+  saveAll();
+  if (isLive() && old==='sim'){ await Promise.all(W.assets.map(reloadReal)); W.log('Gráficos reais recarregados (candles simulados descartados).'); W.assets.forEach(liveTick); }
+};
+$('reset').onclick=()=>{
+  if (isReal() && !confirm('Apagar TODOS os registros da carteira real (depósitos, compras e vendas anotados)? Isso não mexe na sua corretora.')) return;
+  if (isReal()){ realSnapshot(); W.signals=[]; Object.assign(W,{brl:0, deposited:0, realized:0, dayStartEq:0, haltedDay:false}); W.assets.forEach(a=>Object.assign(a,freshPos())); W.log('Registros da carteira real apagados (dá para desfazer com ↶).'); saveAll(); renderReal(); return; }
+  Object.assign(W,{brl:CFG.startBRL, deposited:CFG.startBRL, realized:0, dayStartEq:CFG.startBRL, haltedDay:false});
+  W.assets.forEach(a=>Object.assign(a,freshPos()));
+  W.log(W.mode==='live'?'Carteira AO VIVO zerada (a simulada não mudou).':'Carteira SIMULADA zerada (a ao vivo não mudou).');
+};
+$('depBtn').onclick=()=>{ const v=+$('depVal').value; if (v>0){ W.brl+=v; W.deposited+=v; W.dayStartEq+=v; W.log(isReal()?`✍️ Você registrou um depósito de ${fmtR(v)} na corretora.`:`Você depositou ${fmtR(v)}.`); saveAll(); } };
+$('sacBtn').onclick=()=>{ const v=Math.min(+$('depVal').value,W.brl); if (v>0){ W.brl-=v; W.deposited-=v; W.dayStartEq-=v; W.log(isReal()?`✍️ Você registrou um saque de ${fmtR(v)}.`:`Você sacou ${fmtR(v)}.`); saveAll(); } };
+$('btBtn').onclick=showBacktest;
+
+// =====================================================================
+//  INÍCIO
+// =====================================================================
+(async ()=>{
+  W.assets=DEFS.map(makeAsset);
+  og=$('office').getContext('2d');
+  W.assets.forEach(a=>{ a.agent=makeAgent(a); buildAssetCard(a); });
+  buildScoreboard(); placeScoreboard(); buildRealPanel();
+  $('scorePosBtn').onclick=()=>{ W.scorePos=W.scorePos==='top'?'bottom':'top'; localStorage.setItem('scorePos',W.scorePos); placeScoreboard(); };
+  $('btAsset').innerHTML=W.assets.map(a=>`<option value="${a.id}">${a.icon} ${a.name}</option>`).join('');
+  renderRules();
+  await Promise.all(W.assets.map(seed));
+  if (!W.assets.some(a=>a.realChart)){ W.mode='sim'; $('mode').value='sim'; $('modeBadge').textContent='SIMULADO • dinheiro de mentira'; }
+  W.dayKey=isLive()?new Date().toDateString():'s0'; W.dayStartEq=equity(W);
+  const salvoEm=loadAll();
+  if (salvoEm){ loadBook(W.mode); W.log(`💾 Carteiras recuperadas (salvas em ${salvoEm}).`); }
+  W.ready=true;
+  W.assets.forEach(a=>{ loadNews(a).then(()=>newsTick(a)); });
+  W.assets.forEach(liveTick);
+  loop();
+  W.log('Agentes chegaram no escritório. Expediente começou!');
+})();
+</script>
+</body>
+</html>
